@@ -957,6 +957,21 @@
                 min-height: 36px;
             }
         }
+
+        /* Short entrance and telemetry motion; chart nodes persist between readings. */
+        .card {transition:border-color .2s,box-shadow .2s;position:relative}
+        .card:hover {border-color:rgba(6,182,212,.3);box-shadow:0 12px 36px #0004}
+        .brand-icon {position:relative;isolation:isolate}
+        .brand-icon:after {content:"";position:absolute;inset:-5px;border:1px solid var(--primary);border-radius:14px;opacity:.2}
+        .telem-pill strong {font-variant-numeric:tabular-nums}
+        .spectrum-bar {height:100%!important;transform-origin:bottom;transition:transform .65s cubic-bezier(.2,.7,.2,1);will-change:transform}
+        .spectrum-col {position:relative}
+        .spectrum-col:hover .spectrum-bar {filter:brightness(1.35)}
+        .spectrum-col:focus-visible {outline:2px solid var(--primary);outline-offset:3px;border-radius:4px}
+        .c2-command-strip {background:linear-gradient(110deg,rgba(6,182,212,.08),transparent 65%)}
+        @keyframes sentinel-enter {from {opacity:0;transform:translateY(10px)}to {opacity:1;transform:translateY(0)}}
+        @media(prefers-reduced-motion:no-preference){.dashboard-grid>.card {animation:sentinel-enter .45s ease both}.dashboard-grid>.card:nth-child(2) {animation-delay:.08s}.dashboard-grid>.card:nth-child(3) {animation-delay:.16s}}
+        @media(prefers-reduced-motion:reduce){*,*:before,*:after {animation:none!important;transition:none!important;scroll-behavior:auto!important}}
     </style>
 </head>
 <body>
@@ -1871,24 +1886,19 @@
         // 13-Channel RF Spectrum Visualizer
         function renderSpectrumBars() {
             const container = document.getElementById('spectrumBars');
-            let maxPkt = Math.max(1, ...channelPackets.slice(1, 14));
-            let html = '';
-
-            for (let ch = 1; ch <= 13; ch++) {
-                const count = channelPackets[ch] || 0;
-                const heightPct = Math.max(8, Math.round((count / maxPkt) * 100));
-                const isLocked = (currentDefenseMode === 'lockdown' && targetChannel.value == ch);
-
-                html += `
-                    <div class="spectrum-col ${isLocked ? 'locked' : ''}">
-                        <div class="spectrum-bar-wrap">
-                            <div class="spectrum-bar" style="height: ${heightPct}%;"></div>
-                        </div>
-                        <span class="spectrum-label">${ch}</span>
-                    </div>
-                `;
+            const maxPkt = Math.max(1, ...channelPackets.slice(1, 14));
+            if (!container.querySelector('[data-spectrum-channel]')) {
+                container.innerHTML = Array.from({length:13},(_,i)=>`<div class="spectrum-col" data-spectrum-channel="${i+1}" tabindex="0" role="img"><div class="spectrum-bar-wrap"><div class="spectrum-bar" style="transform:scaleY(0)"></div></div><span class="spectrum-label">${i+1}</span></div>`).join('');
             }
-            container.innerHTML = html;
+            container.querySelectorAll('[data-spectrum-channel]').forEach(column => {
+                const ch = Number(column.dataset.spectrumChannel);
+                const count = channelPackets[ch] || 0;
+                column.classList.toggle('locked', currentDefenseMode === 'lockdown' && Number(targetChannel.value) === ch);
+                column.querySelector('.spectrum-bar').style.transform = `scaleY(${count/maxPkt})`;
+                const label = `Channel ${ch}: ${count} observed activity units`;
+                column.setAttribute('aria-label', label);
+                column.title = label;
+            });
         }
 
         // Entity Selection & Inspector
